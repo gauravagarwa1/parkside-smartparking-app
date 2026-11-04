@@ -289,6 +289,20 @@ document.querySelector("#booking-form").addEventListener("submit", async (event)
       `Booked ${booking.slot_label} for ${booking.driver_name}. Cancellation reference: ${booking.cancellation_reference}`,
       "success",
     );
+    const copyReference = document.createElement("button");
+    copyReference.type = "button";
+    copyReference.className = "notice-copy";
+    copyReference.textContent = "Copy reference";
+    copyReference.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(booking.cancellation_reference);
+        copyReference.textContent = "Copied";
+        copyReference.disabled = true;
+      } catch {
+        copyReference.textContent = "Select reference to copy";
+      }
+    });
+    document.querySelector("#notice").append(" ", copyReference);
     form.reset();
     await loadSlots();
   } catch (error) { showNotice(error.message, "error"); }
