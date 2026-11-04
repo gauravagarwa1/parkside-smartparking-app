@@ -163,6 +163,28 @@ function renderBookings(bookings) {
     badge.textContent = booking.status;
     statusCell.append(badge);
     row.append(statusCell);
+
+    const actionCell = document.createElement("td");
+    if (booking.status === "active") {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "button button-outline booking-cancel";
+      cancel.textContent = "Cancel";
+      cancel.setAttribute("aria-label", `Cancel booking for ${booking.slot_label}`);
+      cancel.addEventListener("click", async () => {
+        if (!window.confirm(`Cancel the active booking for ${booking.slot_label}?`)) return;
+        try {
+          const result = await api(
+            `/api/bookings/${encodeURIComponent(booking.cancellation_reference)}`,
+            { method: "DELETE" },
+          );
+          showNotice(result.message, "success", true);
+          await loadAdmin();
+        } catch (error) { showNotice(error.message, "error", true); }
+      });
+      actionCell.append(cancel);
+    }
+    row.append(actionCell);
     body.append(row);
   }
 }

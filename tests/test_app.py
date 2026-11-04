@@ -141,6 +141,23 @@ class ParkingAppTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 404)
         self.assertEqual(missing.json["error"]["code"], "BOOKING_NOT_FOUND")
 
+    def test_admin_can_cancel_booking_using_admin_reservation_record(self):
+        self.assertEqual(self.book().status_code, 201)
+        self.login_admin()
+        booking = self.client.get("/api/bookings").json["bookings"][0]
+        self.assertTrue(booking["cancellation_reference"])
+
+        cancelled = self.client.delete(
+            f"/api/bookings/{booking['cancellation_reference']}"
+        )
+
+        self.assertEqual(cancelled.status_code, 200)
+        self.assertTrue(self.client.get("/api/slots").json["slots"][0]["available"])
+        self.assertEqual(
+            self.client.get("/api/bookings").json["bookings"][0]["status"],
+            "cancelled",
+        )
+
     def test_duplicate_booking_is_rejected(self):
         self.assertEqual(self.book().status_code, 201)
         conflict = self.book(name="Another Driver", registration="CD34 EFG")

@@ -363,8 +363,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     def list_bookings():
         rows = _execute(get_db(),
             """
-            SELECT b.id, b.slot_id, s.label AS slot_label, b.driver_name,
-                   b.vehicle_registration, b.created_at, b.status, b.cancelled_at
+                 SELECT b.id, b.slot_id, s.label AS slot_label, b.driver_name,
+                     b.vehicle_registration, b.created_at, b.status, b.cancelled_at,
+                     b.cancellation_reference
             FROM bookings b JOIN parking_slots s ON s.id = b.slot_id
             ORDER BY b.id DESC
             """
@@ -378,6 +379,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                         "slot_label": row["slot_label"],
                         "driver_name": row["driver_name"],
                         "vehicle_registration": row["vehicle_registration"],
+                        "cancellation_reference": row["cancellation_reference"],
                         "created_at": row["created_at"],
                         "status": row["status"],
                         "cancelled_at": row["cancelled_at"],
