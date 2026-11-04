@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7f4">
+    <title>Parkside | Smart Parking</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Parkside home">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>parkside<span class="brand-dot">.</span></span>
+      </a>
+      <nav class="tabs" aria-label="Application sections">
+        <button class="tab active" type="button" data-view="driver">Driver view</button>
+        <button class="tab" type="button" data-view="admin">Admin</button>
+      </nav>
+      <span class="local-badge"><span></span> Live availability</span>
+    </header>
+
+    <main>
+      <section id="driver-view" class="view">
+        <div class="hero">
+          <div>
+            <p class="eyebrow">YOUR ARRIVAL, MADE EASIER</p>
+            <h1>A good spot<br>makes a good day.</h1>
+            <p class="hero-copy">Find a space, reserve it, and get on with your day.</p>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="sun"></div><div class="road"></div>
+            <div class="car"><span></span><i></i></div>
+            <div class="pin">P</div>
+          </div>
+        </div>
+
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+        <div class="content-grid">
+          <section class="panel spaces-panel" aria-labelledby="spaces-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">PARKING FLOOR</p><h2 id="spaces-title">Available spaces</h2></div>
+              <button id="refresh-slots" class="icon-button" type="button" aria-label="Refresh spaces" title="Refresh">↻</button>
+            </div>
+            <div class="legend"><span><i class="legend-free"></i> Available</span><span><i class="legend-busy"></i> Occupied</span></div>
+            <div id="slot-grid" class="slot-grid" aria-live="polite"></div>
+            <p id="slot-summary" class="muted small"></p>
+          </section>
+
+          <section class="panel booking-panel" aria-labelledby="booking-title">
+            <p class="eyebrow">RESERVE YOUR SPACE</p>
+            <h2 id="booking-title">Book a spot</h2>
+            <p class="muted">Choose an available space and add your details.</p>
+            <form id="booking-form" novalidate>
+              <label for="booking-slot">Parking space</label>
+              <select id="booking-slot" name="slot_id" required></select>
+              <label for="driver-name">Your name</label>
+              <input id="driver-name" name="driver_name" maxlength="80" autocomplete="name" placeholder="e.g. Alex Morgan" required>
+              <label for="vehicle-registration">Vehicle registration</label>
+              <input id="vehicle-registration" name="vehicle_registration" maxlength="15" autocomplete="off" placeholder="e.g. AB12 CDE" required>
+              <p class="field-help">Letters and numbers, as shown on your plate.</p>
+              <button id="book-button" class="button button-primary full-width" type="submit">Reserve space <span aria-hidden="true">→</span></button>
+            </form>
+          </section>
+        </div>
+
+        <section class="panel cancel-panel" aria-labelledby="cancel-title">
+          <div><p class="eyebrow">PLANS CHANGED?</p><h2 id="cancel-title">Cancel a reservation</h2><p class="muted">Use the cancellation reference from your booking confirmation.</p></div>
+          <form id="cancel-form" class="cancel-form" novalidate>
+            <label class="sr-only" for="cancel-reference">Cancellation reference</label>
+            <input id="cancel-reference" name="reference" placeholder="Paste cancellation reference" required>
+            <button class="button button-outline" type="submit">Cancel booking</button>
+          </form>
+        </section>
+        <footer class="footer">Parkside <span>·</span> A simple, local way to park.</footer>
+      </section>
+
+      <section id="admin-view" class="view" hidden>
+        <section id="admin-login" class="panel booking-panel" aria-labelledby="admin-login-title" hidden>
+          <p class="eyebrow">PARKSIDE CONTROL ROOM</p>
+          <h1 id="admin-login-title">Admin sign-in</h1>
+          <p id="admin-login-status" class="muted">Sign in to manage parking spaces and reservations.</p>
+          <form id="admin-login-form" novalidate>
+            <label for="admin-password">Admin password</label>
+            <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
+            <button class="button button-primary full-width" type="submit">Sign in</button>
+          </form>
+        </section>
+        <div id="admin-content" hidden>
+        <div class="admin-heading">
+          <div><p class="eyebrow">PARKSIDE CONTROL ROOM</p><h1>Parking overview</h1><p class="hero-copy">Manage spaces and keep track of reservations.</p></div>
+          <div class="admin-actions">
+            <button id="refresh-admin" class="button button-outline" type="button">↻ Refresh data</button>
+            <button id="admin-logout" class="button button-outline" type="button">Sign out</button>
+          </div>
+        </div>
+        <div id="admin-notice" class="notice" role="status" aria-live="polite" hidden></div>
+        <section class="panel admin-panel">
+          <div class="section-heading"><div><p class="eyebrow">FLOOR MANAGEMENT</p><h2>Parking spaces</h2></div></div>
+          <form id="add-slot-form" class="add-slot-form" novalidate>
+            <div><label for="new-slot-label">Add a parking space</label><input id="new-slot-label" maxlength="30" placeholder="e.g. C-01" required></div>
+            <button class="button button-primary" type="submit">Add space</button>
+          </form>
+          <div id="admin-slot-list" class="admin-slot-list"></div>
+        </section>
+        <section class="panel admin-panel">
+          <div class="section-heading"><div><p class="eyebrow">LIVE ACTIVITY</p><h2>Reservations</h2></div><span id="booking-count" class="count-pill">0</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Space</th><th>Driver</th><th>Vehicle</th><th>Booked</th><th>Status</th></tr></thead>
+              <tbody id="booking-rows"></tbody>
+            </table>
+          </div>
+          <p id="no-bookings" class="empty-state" hidden>No reservations yet. New bookings will appear here.</p>
+        </section>
+        <footer class="footer">Parkside admin <span>·</span> Updates every five seconds.</footer>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
