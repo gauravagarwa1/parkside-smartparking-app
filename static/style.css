@@ -142,3 +142,32 @@ td { padding: 13px 12px; border-bottom: 1px solid #eff2ef; color: #415349; }
   .slot-actions input { width: 105px; }.slot-actions button { padding: 0 7px; }.add-slot-form { align-items: stretch; }.add-slot-form div { flex: 1; width: auto; }.add-slot-form .button { padding: 0 10px; }
 }
 @media (max-width: 420px) { .cancel-form { flex-direction: column; }.cancel-form .button { width: 100%; }.hero-art { right: -20%; opacity: .65; }.slot-actions input { width: 88px; } }
+
+.driver-auth { margin: 18px 0; }
+.driver-auth-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 9px; background: #f2f5f2; }
+.auth-mode { min-height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; }
+.auth-mode.active { background: white; color: var(--green-dark); box-shadow: 0 1px 5px #173a2910; }
+.driver-auth .field-help { min-height: 16px; margin: 8px 0; }
+.driver-auth .error-text { color: #a33e32; }
+.driver-account-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0; }
+.driver-account-summary .muted { margin: 0; }
+.price-estimate { display: block; margin: 10px 0 16px; color: var(--green-dark); font-size: 13px; font-weight: 700; }
+.slot .slot-type { color: #63816e; font-size: 8px; font-weight: 700; text-transform: uppercase; }
+.add-slot-form { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(130px, .55fr) auto; align-items: end; gap: 12px; }
+.add-slot-form div { min-width: 0; width: auto; }
+.slot-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.slot-actions input { width: 105px; }
+.slot-actions select { width: 86px; height: 34px; padding: 0 6px; }
+.slot-actions button { padding: 0 9px; min-height: 34px; }
+#admin-view table { min-width: 980px; }
+#driver-reservations table { min-width: 760px; }
+
+@media (max-width: 760px) {
+  .add-slot-form { grid-template-columns: 1fr 1fr; align-items: end; }
+  .add-slot-form .button { grid-column: 1 / -1; }
+  .slot-actions input { width: 90px; }
+}
+
+@media (max-width: 420px) {
+  .slot-actions input { width: 82px; }
+}

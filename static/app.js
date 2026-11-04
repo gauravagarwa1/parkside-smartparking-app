@@ -1,6 +1,8 @@
 const slotGrid = document.querySelector("#slot-grid");
 const slotSelect = document.querySelector("#booking-slot");
+const hourlyRates = { bike: 50, car: 100 };
 let slots = [];
+let driverAuthMode = "login";
 
 function showNotice(message, type = "success", admin = false) {
   const notice = document.querySelector(admin ? "#admin-notice" : "#notice");
@@ -24,41 +26,119 @@ async function api(path, options = {}) {
 }
 
 function renderSlots() {
+  const vehicleType = document.querySelector("#booking-vehicle-type").value;
+  const previousSelection = slotSelect.value;
   slotGrid.replaceChildren();
   slotSelect.replaceChildren();
-  const free = slots.filter((slot) => slot.available);
+  const categorySlots = slots.filter((slot) => slot.vehicle_type === vehicleType);
+  const free = categorySlots.filter((slot) => slot.available);
   const prompt = document.createElement("option");
   prompt.value = "";
-  prompt.textContent = free.length ? "Select an available space" : "No spaces available";
+  prompt.textContent = free.length
+    ? `Select an available ${vehicleType} space`
+    : `No ${vehicleType} spaces available`;
   prompt.disabled = true;
   prompt.selected = true;
   slotSelect.append(prompt);
 
-  for (const slot of slots) {
+  for (const slot of categorySlots) {
     const card = document.createElement("div");
     card.className = `slot ${slot.status}`;
     const label = document.createElement("strong");
     label.textContent = slot.label;
+    const type = document.createElement("span");
+    type.className = "slot-type";
+    type.textContent = slot.vehicle_type.toUpperCase();
     const status = document.createElement("span");
+    status.className = "slot-status";
     status.textContent = slot.available ? "AVAILABLE" : slot.status.toUpperCase();
-    card.append(label, status);
+    card.append(label, type, status);
     slotGrid.append(card);
     if (slot.available) {
       const option = document.createElement("option");
       option.value = slot.id;
       option.textContent = `${slot.label} · Available`;
+      option.selected = String(slot.id) === previousSelection;
       slotSelect.append(option);
     }
   }
+  if (free.some((slot) => String(slot.id) === previousSelection)) prompt.selected = false;
   document.querySelector("#slot-summary").textContent =
-    `${free.length} of ${slots.length} spaces available`;
+    `${free.length} of ${categorySlots.length} ${vehicleType} spaces available`;
   document.querySelector("#book-button").disabled = free.length === 0;
+  updatePriceEstimate();
 }
 
 async function loadSlots() {
-  const result = await api("/api/slots");
+  const [result, driver] = await Promise.all([
+    api("/api/slots"),
+    api("/api/driver/session"),
+  ]);
   slots = result.slots;
+  renderDriverAuth(driver);
   renderSlots();
+  if (driver.authenticated) {
+    const reservations = await api("/api/driver/bookings");
+    renderDriverBookings(reservations.bookings);
+  } else {
+    renderDriverBookings([]);
+  }
+}
+
+function renderDriverAuth(driver) {
+  document.querySelector("#driver-auth-panel").hidden = driver.authenticated;
+  document.querySelector("#driver-account-summary").hidden = !driver.authenticated;
+  document.querySelector("#booking-form").hidden = !driver.authenticated;
+  document.querySelector("#driver-reservations").hidden = !driver.authenticated;
+  document.querySelector("#driver-name").value = driver.driver_name || "";
+  if (driver.authenticated) {
+    document.querySelector("#driver-greeting").textContent = `Signed in as ${driver.driver_name}`;
+  }
+}
+
+function setDriverAuthMode(mode) {
+  driverAuthMode = mode;
+  document.querySelectorAll(".auth-mode").forEach((button) => {
+    const active = button.dataset.authMode === mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  const nameInput = document.querySelector("#driver-account-name");
+  nameInput.disabled = mode !== "register";
+  nameInput.required = mode === "register";
+  document.querySelector("#driver-name-group").hidden = mode !== "register";
+  document.querySelector("#driver-password").autocomplete = mode === "register"
+    ? "new-password"
+    : "current-password";
+  document.querySelector("#driver-auth-submit").textContent = mode === "register"
+    ? "Create account"
+    : "Sign in";
+  document.querySelector("#driver-auth-message").textContent = mode === "register"
+    ? "Create a password-protected account with a vehicle number or driving licence."
+    : "Use your driving licence or vehicle number and password.";
+}
+
+function updatePriceEstimate() {
+  const vehicleType = document.querySelector("#booking-vehicle-type").value;
+  const hours = Number(document.querySelector("#booking-duration").value);
+  const rate = hourlyRates[vehicleType];
+  const validHours = Number.isInteger(hours) && hours >= 1 && hours <= 24;
+  document.querySelector("#price-estimate").textContent = validHours
+    ? `Rs ${rate} per hour · estimated total Rs ${rate * hours}`
+    : "Choose a duration between 1 and 24 hours.";
+  document.querySelector("#book-button").disabled = !validHours || !slots.some(
+    (slot) => slot.vehicle_type === vehicleType && slot.available,
+  );
+}
+
+async function cancelReservation(reference, admin = false) {
+  if (!window.confirm("Cancel this parking reservation?")) return;
+  try {
+    const result = await api(`/api/bookings/${encodeURIComponent(reference)}`, { method: "DELETE" });
+    showNotice(result.message, "success", admin);
+    if (admin) await loadAdmin();
+    else await loadSlots();
+  } catch (error) { showNotice(error.message, "error", admin); }
 }
 
 async function loadAdmin() {
@@ -95,8 +175,8 @@ function renderAdminSlots() {
     title.textContent = slot.label;
     const state = document.createElement("span");
     state.textContent = slot.status === "occupied"
-      ? "Occupied · active booking"
-      : slot.enabled ? "Enabled · available" : "Disabled";
+      ? `Occupied · ${slot.vehicle_type} · active booking`
+      : slot.enabled ? `Enabled · ${slot.vehicle_type} · available` : `Disabled · ${slot.vehicle_type}`;
     info.append(title, state);
 
     const actions = document.createElement("div");
@@ -105,6 +185,11 @@ function renderAdminSlots() {
     labelInput.value = slot.label;
     labelInput.maxLength = 30;
     labelInput.setAttribute("aria-label", `New label for ${slot.label}`);
+    const vehicleType = document.createElement("select");
+    vehicleType.setAttribute("aria-label", `Vehicle type for ${slot.label}`);
+    vehicleType.add(new Option("Car", "car"));
+    vehicleType.add(new Option("Bike", "bike"));
+    vehicleType.value = slot.vehicle_type;
     const save = document.createElement("button");
     save.type = "button";
     save.className = "button button-outline";
@@ -113,7 +198,7 @@ function renderAdminSlots() {
       try {
         await api(`/api/slots/${slot.id}`, {
           method: "PATCH",
-          body: JSON.stringify({ label: labelInput.value }),
+          body: JSON.stringify({ label: labelInput.value, vehicle_type: vehicleType.value }),
         });
         showNotice("Space updated.", "success", true);
         await loadAdmin();
@@ -133,7 +218,7 @@ function renderAdminSlots() {
         await loadAdmin();
       } catch (error) { showNotice(error.message, "error", true); }
     });
-    actions.append(labelInput, save, toggle);
+    actions.append(labelInput, vehicleType, save, toggle);
     row.append(info, actions);
     container.append(row);
   }
@@ -150,6 +235,10 @@ function renderBookings(bookings) {
       booking.slot_label,
       booking.driver_name,
       booking.vehicle_registration,
+      booking.vehicle_type,
+      `${booking.duration_hours} h`,
+      `Rs ${booking.hourly_rate}/h`,
+      `Rs ${booking.total_amount}`,
       new Date(booking.created_at).toLocaleString(),
     ];
     for (const value of values) {
@@ -172,19 +261,51 @@ function renderBookings(bookings) {
       cancel.textContent = "Cancel";
       cancel.setAttribute("aria-label", `Cancel booking for ${booking.slot_label}`);
       cancel.addEventListener("click", async () => {
-        if (!window.confirm(`Cancel the active booking for ${booking.slot_label}?`)) return;
-        try {
-          const result = await api(
-            `/api/bookings/${encodeURIComponent(booking.cancellation_reference)}`,
-            { method: "DELETE" },
-          );
-          showNotice(result.message, "success", true);
-          await loadAdmin();
-        } catch (error) { showNotice(error.message, "error", true); }
+        await cancelReservation(booking.cancellation_reference, true);
       });
       actionCell.append(cancel);
     }
     row.append(actionCell);
+    body.append(row);
+  }
+}
+
+function renderDriverBookings(bookings) {
+  const body = document.querySelector("#driver-booking-rows");
+  body.replaceChildren();
+  document.querySelector("#no-driver-bookings").hidden = bookings.length > 0;
+  for (const booking of bookings) {
+    const row = document.createElement("tr");
+    const values = [
+      booking.slot_label,
+      booking.vehicle_registration,
+      booking.vehicle_type,
+      `${booking.duration_hours} h`,
+      `Rs ${booking.total_amount}`,
+      new Date(booking.created_at).toLocaleString(),
+    ];
+    for (const value of values) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    const statusCell = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = `status-pill ${booking.status}`;
+    badge.textContent = booking.status;
+    statusCell.append(badge);
+    row.append(statusCell);
+    const action = document.createElement("td");
+    if (booking.status === "active") {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "button button-outline booking-cancel";
+      cancel.textContent = "Cancel";
+      cancel.setAttribute("aria-label", `Cancel booking for ${booking.slot_label}`);
+      cancel.addEventListener("click", () => cancelReservation(booking.cancellation_reference));
+      action.append(cancel);
+    }
+    row.append(action);
     body.append(row);
   }
 }
@@ -247,6 +368,46 @@ document.querySelector("#refresh-admin").addEventListener("click", async () => {
   catch (error) { showNotice(error.message, "error", true); }
 });
 
+document.querySelectorAll(".auth-mode").forEach((button) => {
+  button.addEventListener("click", () => setDriverAuthMode(button.dataset.authMode));
+});
+
+document.querySelector("#driver-auth-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  const registering = driverAuthMode === "register";
+  const payload = {
+    identifier_type: data.get("identifier_type"),
+    identifier: data.get("identifier"),
+    password: data.get("password"),
+  };
+  if (registering) payload.driver_name = data.get("driver_name");
+  try {
+    const result = await api(registering ? "/api/driver/register" : "/api/driver/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    event.currentTarget.reset();
+    setDriverAuthMode("login");
+    await loadSlots();
+    showNotice(`Signed in as ${result.driver_name}.`, "success");
+  } catch (error) {
+    const message = document.querySelector("#driver-auth-message");
+    message.textContent = error.message;
+    message.classList.add("error-text");
+  }
+});
+
+document.querySelector("#driver-logout").addEventListener("click", async () => {
+  try {
+    await api("/api/driver/logout", { method: "POST" });
+    await loadSlots();
+  } catch (error) { showNotice(error.message, "error"); }
+});
+
+document.querySelector("#booking-vehicle-type").addEventListener("change", renderSlots);
+document.querySelector("#booking-duration").addEventListener("input", updatePriceEstimate);
+
 document.querySelector("#admin-login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const password = new FormData(event.currentTarget).get("password");
@@ -280,13 +441,16 @@ document.querySelector("#booking-form").addEventListener("submit", async (event)
       method: "POST",
       body: JSON.stringify({
         slot_id: slot.id,
-        driver_name: data.get("driver_name"),
         vehicle_registration: data.get("vehicle_registration"),
+        vehicle_type: data.get("vehicle_type"),
+        duration_hours: Number(data.get("duration_hours")),
       }),
     });
     const booking = result.booking;
     showNotice(
-      `Booked ${booking.slot_label} for ${booking.driver_name}. Cancellation reference: ${booking.cancellation_reference}`,
+      `Booked ${booking.slot_label} for ${booking.driver_name}. `
+        + `${booking.duration_hours} hour(s) at Rs ${booking.hourly_rate}/hour. `
+        + `Total: Rs ${booking.total_amount}. Cancellation reference: ${booking.cancellation_reference}`,
       "success",
     );
     const copyReference = document.createElement("button");
@@ -312,23 +476,26 @@ document.querySelector("#cancel-form").addEventListener("submit", async (event) 
   event.preventDefault();
   const reference = new FormData(event.currentTarget).get("reference").trim();
   if (!reference) { showNotice("Enter your cancellation reference.", "error"); return; }
-  try {
-    const result = await api(`/api/bookings/${encodeURIComponent(reference)}`, { method: "DELETE" });
-    showNotice(result.message, "success");
-    event.currentTarget.reset();
-    await loadSlots();
-  } catch (error) { showNotice(error.message, "error"); }
+  await cancelReservation(reference);
+  event.currentTarget.reset();
 });
 
 document.querySelector("#add-slot-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const field = document.querySelector("#new-slot-label");
   try {
-    await api("/api/slots", { method: "POST", body: JSON.stringify({ label: field.value }) });
+    await api("/api/slots", {
+      method: "POST",
+      body: JSON.stringify({
+        label: field.value,
+        vehicle_type: document.querySelector("#new-slot-type").value,
+      }),
+    });
     field.value = "";
     showNotice("Parking space added.", "success", true);
     await loadAdmin();
   } catch (error) { showNotice(error.message, "error", true); }
 });
 
+setDriverAuthMode("login");
 activateView(viewFromLocation());
