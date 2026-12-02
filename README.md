@@ -160,9 +160,17 @@ python -m unittest discover -s tests -v
 
 The tests use a temporary SQLite database.
 
-## Screenshots and live demo
+## Browser screenshots
 
-No screenshot assets or verified public demo URL are currently committed in this repository. Add real captures of the driver availability view, booking flow, booking history, and admin dashboard under `docs/screenshots/` when available.
+These captures were rendered from the running Flask application in CI. They show the driver parking view and the administrator sign-in panel. The screenshots do not imply that a live database-backed booking was completed in the capture run.
+
+**Driver parking view**
+
+![Parkside driver parking view](docs/screenshots/01-driver-parking-view.png)
+
+**Administrator sign-in**
+
+![Parkside administrator sign-in](docs/screenshots/02-admin-sign-in.png)
 
 ## Security and data notes
 
